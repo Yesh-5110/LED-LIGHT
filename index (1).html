@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Light Strip</title>
+<meta name="claude:search" content="A Bluetooth controller page for an LED light strip. Set colours, brightness, effects, animations, music sync and a sleep timer in a tabbed layout with a glowing strip preview.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@800&family=Space+Grotesk:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#e8e8ea;--fg:#0b0b0b;--glass:rgba(255,255,255,.55);--edge:rgba(255,255,255,.85);--dot:rgba(0,0,0,.13);--red:#d71921;--c:#7b2fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#000;--fg:#f4f4f4;--glass:rgba(255,255,255,.08);--edge:rgba(255,255,255,.18);--dot:rgba(255,255,255,.14)}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#000;--fg:#f4f4f4;--glass:rgba(255,255,255,.08);--edge:rgba(255,255,255,.18);--dot:rgba(255,255,255,.14)}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:520px;padding:16px 16px 110px;background:var(--bg);color:var(--fg);font:15px/1.5 "Space Grotesk",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 15% 12%,color-mix(in srgb,var(--c) 55%,transparent),transparent 45%),radial-gradient(circle at 90% 75%,color-mix(in srgb,var(--c) 35%,transparent),transparent 45%),radial-gradient(var(--dot) 1px,transparent 1.5px) 0 0/14px 14px}
+h1,h2{font-family:Doto,monospace;font-weight:800}h1{font-size:2.3rem;line-height:1.1;margin:12px 0}h1::after{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-left:8px}
+h2{font-size:1.25rem;margin:0 0 10px}p{margin:10px 4px;opacity:.75}
+#strip,section,nav{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);box-shadow:inset 0 1px 0 var(--edge),0 10px 30px rgba(0,0,0,.12)}
+#strip{display:flex;gap:7px;padding:22px 18px;border-radius:999px}
+#strip i{flex:1;aspect-ratio:1;border-radius:50%;background:var(--c);box-shadow:0 0 12px var(--c)}
+section{border-radius:32px;padding:20px;margin:12px 0}
+button,input,select{font:inherit;color:inherit;background:var(--glass);border:1px solid var(--edge);border-radius:999px;padding:8px 18px;min-height:48px;max-width:100%}
+button{cursor:pointer;transition:transform .12s}button:active{transform:scale(.95)}:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+option{color:#000;background:#fff}
+#con{flex:1;background:var(--fg);color:var(--bg);font-weight:700}
+input[type=range]{width:100%;padding:0;border:0;background:transparent;accent-color:var(--red)}
+input[type=color]{width:56px;height:56px;padding:6px;border-radius:50%}input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+input[type=checkbox]{min-height:0;accent-color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}
+nav{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:488px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;border-radius:999px;z-index:5}
+nav button{background:transparent;border-color:transparent;padding:6px 2px}nav button[aria-selected=true]{background:var(--fg);color:var(--bg)}
+[hidden]{display:none}
+</style></head><body>
+<h1>My light strip</h1>
+<div id="strip"></div>
+<div class="row"><button id="con">Connect strip</button><button id="on">On</button><button id="off">Off</button></div>
+<p id="msg" role="status">Close LotusLamp X first, then tap Connect strip.</p>
+
+<nav role="tablist"><button role="tab" data-t="0" aria-selected="true">Colour</button><button role="tab" data-t="1" aria-selected="false">Effects</button><button role="tab" data-t="2" aria-selected="false">Animate</button><button role="tab" data-t="3" aria-selected="false">More</button></nav>
+<section data-p="0"><h2>Colour and brightness</h2>
+<div class="row"><input type="color" id="color" value="#7b2fff" aria-label="Colour"><button id="save">Save this look</button></div>
+<div id="saved" class="row"></div>
+<label>Brightness<input type="range" id="bri" max="100" value="80"></label></section>
+<section data-p="1" hidden><h2>Built-in effects</h2>
+<div class="row"><label>Effect number <input type="number" id="fx" min="0" max="212" value="0" style="width:90px"></label>
+<button id="play">Play</button></div>
+<label>Speed<input type="range" id="spd" max="100" value="50"></label></section>
+<section data-p="2" hidden><h2>Make your own animation</h2>
+<div id="steps" class="row"></div>
+<div class="row"><button id="add">Add colour</button><button id="del">Remove last</button></div>
+<label>Seconds per colour<input type="range" id="sec" min="0.2" max="10" step="0.2" value="2"></label>
+<div class="row"><label><input type="checkbox" id="fade" checked> Fade between colours</label></div>
+<div class="row"><button id="run">Start animation</button><button id="mic">Start music sync</button><button id="stop">Stop</button></div></section>
+<section data-p="2" hidden><h2>Animation saved on the strip (experimental)</h2>
+<p>Uses the colours above and the Speed slider.</p>
+<div class="row"><select id="mode" aria-label="Movement"><option value="1">Breathe</option><option value="2">Strobe</option><option value="3">Flow forward</option><option value="4">Flow backward</option><option value="5">Closing</option><option value="6">Opening</option><option value="7">Chase forward</option><option value="8">Chase backward</option><option value="10">Stacking</option></select><button id="diy">Send to strip</button></div></section>
+<section data-p="2" hidden><h2>Built-in music mode</h2>
+<div class="row"><select id="rh" aria-label="Music style"><option value="128">Style 1</option><option value="129">Style 2</option><option value="130">Style 3</option><option value="131">Style 4</option><option value="132">Style 5</option><option value="133">Style 6</option><option value="134">Style 7</option><option value="135">Style 8</option></select><button id="rhgo">Listen with strip mic</button></div></section>
+<section data-p="3" hidden><h2>Strip length</h2>
+<div class="row"><input type="number" id="leds" min="10" max="1000" placeholder="LEDs" style="width:110px" aria-label="Number of LEDs"><button id="ledgo">Set LED count</button></div></section>
+<section data-p="3" hidden><h2>Sleep timer</h2>
+<div class="row"><input type="number" id="min" min="1" value="30" style="width:90px" aria-label="Minutes"> minutes <button id="sleep">Turn off later</button></div></section>
+<section data-p="3" hidden><h2>Send a raw command</h2>
+<div class="row"><input id="raw" value="7E 07 05 03 FF 00 00 10 EF" style="flex:1" aria-label="Hex bytes"><button id="send">Send</button></div></section>
+<script>
+const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t;
+let ch,q=Promise.resolve(),timer,sleepT,audio,stream;
+$('strip').innerHTML='<i></i>'.repeat(14);
+function send(b){
+ if(!ch){say('Not connected. Tap Connect strip.');return}
+ q=q.then(()=>ch.properties.writeWithoutResponse?ch.writeValueWithoutResponse(new Uint8Array(b)):ch.writeValue(new Uint8Array(b)))
+  .catch(e=>say('Send failed: '+e.message+'. Reconnect and try again.'));
+}
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function rgb([r,g,b]){document.body.style.setProperty('--c',`rgb(${r},${g},${b})`);send([126,7,5,3,r,g,b,16,239])}
+const power=v=>send([126,7,4,v?255:0,1,v,2,1,239]);
+function stop(){clearInterval(timer);stream&&stream.getTracks().forEach(t=>t.stop());audio&&audio.close();stream=audio=null}
+$('con').onclick=async()=>{
+ if(!navigator.bluetooth)return say(window.self!==window.top?'Bluetooth is blocked in this preview. Upload index.html to GitHub Pages and open that link in Chrome.':'This browser has no Web Bluetooth. Use Chrome on Android, from an https address.');
+ try{
+  const d=await navigator.bluetooth.requestDevice({filters:['ELK','MELK','LED','XSL'].map(namePrefix=>({namePrefix})),optionalServices:[0xfff0]});
+  d.addEventListener('gattserverdisconnected',()=>{ch=null;stop();say('Disconnected. Tap Connect strip.')});
+  const s=await (await d.gatt.connect()).getPrimaryService(0xfff0);
+  ch=await s.getCharacteristic(0xfff3);
+  say('Connected to '+d.name);
+ }catch(e){say(window.self!==window.top?'Bluetooth is blocked in this preview. Upload index.html to GitHub Pages and open that link in Chrome.':'Could not connect: '+e.message)}
+};
+$('on').onclick=()=>power(1);
+$('off').onclick=()=>{stop();power(0)};
+$('color').oninput=e=>{stop();rgb(hex(e.target.value))};
+$('bri').onchange=e=>send([126,4,1,+e.target.value,1,255,2,1,239]);
+$('spd').onchange=e=>send([126,4,2,+e.target.value,255,255,255,0,239]);
+$('play').onclick=()=>{stop();send([126,7,3,+$('fx').value,6,255,255,0,239])};
+
+let looks=[];try{looks=JSON.parse(localStorage.looks||'[]')}catch(e){}
+function drawLooks(){$('saved').innerHTML='';looks.forEach(c=>{const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label','Use '+c);b.onclick=()=>{stop();$('color').value=c;rgb(hex(c))};$('saved').append(b)})}
+$('save').onclick=()=>{looks=[...new Set([...looks,$('color').value])];try{localStorage.looks=JSON.stringify(looks)}catch(e){}drawLooks()};
+drawLooks();
+
+function addStep(c){const i=document.createElement('input');i.type='color';i.value=c;i.setAttribute('aria-label','Animation colour');$('steps').append(i)}
+['#ff0055','#00d5ff','#ffb000'].forEach(addStep);
+$('add').onclick=()=>addStep($('color').value);
+$('del').onclick=()=>$('steps').children.length>2&&$('steps').lastChild.remove();
+$('run').onclick=()=>{
+ stop();let t=0,last=-1;
+ timer=setInterval(()=>{
+  const c=[...$('steps').children].map(i=>hex(i.value)),p=t/+$('sec').value,n=Math.floor(p)%c.length,f=p%1;
+  if($('fade').checked)rgb(c[n].map((v,k)=>Math.round(v+(c[(n+1)%c.length][k]-v)*f)));
+  else if(n!==last)rgb(c[n]);
+  last=n;t+=0.1;
+ },100);
+};
+$('mic').onclick=async()=>{
+ stop();
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  audio=new AudioContext();const a=audio.createAnalyser();a.fftSize=256;
+  audio.createMediaStreamSource(stream).connect(a);
+  const d=new Uint8Array(a.frequencyBinCount);
+  const avg=(x,y)=>{let s=0;for(let i=x;i<y;i++)s+=d[i];return Math.round(s/(y-x))};
+  timer=setInterval(()=>{a.getByteFrequencyData(d);rgb([avg(0,4),avg(4,20),avg(20,60)])},100);
+ }catch(e){say('Microphone blocked. Allow it in Chrome site settings.')}
+};
+$('stop').onclick=stop;
+$('diy').onclick=()=>{
+ stop();if(!ch)return say('Not connected. Tap Connect strip.');
+ const c=[...$('steps').children].map(i=>hex(i.value)),n=c.length*3,none=[255,255,255];
+ const start=[126,50,n&255,n>>8,0,0,255,255,239],frames=[];
+ for(let i=0;i<c.length;i+=2)frames.push([126,51,...c[i],...(c[i+1]||none),i/2+1]);
+ const end=[126,52,+$('mode').value,0,+$('spd').value,255,255,255,239];
+ const sum=[start,...frames,end].flat().reduce((a,b)=>a+b,0)&65535;
+ start[4]=sum>>8;start[5]=sum&255;
+ [start,...frames,end].forEach(f=>{send(f);q=q.then(()=>new Promise(r=>setTimeout(r,30)))});
+ say('Animation sent.');
+};
+$('rhgo').onclick=()=>{stop();send([126,7,3,+$('rh').value,4,255,255,0,239])};
+$('ledgo').onclick=()=>{const n=+$('leds').value;if(n<10||n>1000)return say('Enter a number from 10 to 1000.');send([126,7,33,n&255,n>>8,0,255,0,239])};
+$('sleep').onclick=()=>{clearTimeout(sleepT);const m=+$('min').value;sleepT=setTimeout(()=>{stop();power(0)},m*60000);say(`Light turns off in ${m} minutes. Keep this page open.`)};
+$('raw').onkeydown=e=>e.key==='Enter'&&$('send').click();
+$('send').onclick=()=>send($('raw').value.trim().split(/\s+/).map(x=>parseInt(x,16)));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+ document.querySelectorAll('section').forEach(p=>p.hidden=p.dataset.p!==b.dataset.t);
+});
+</script></body></html>
